@@ -1,5 +1,6 @@
 node_modules
-# Keep environment variables out of version control
+dist
+storage
+src/uploads
 .env
-
 /generated/prisma
