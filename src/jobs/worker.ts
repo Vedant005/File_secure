@@ -55,7 +55,11 @@ async function handleVerifyDrop({ dropId, jobId }: DropJobData): Promise<void> {
     const message = err instanceof Error ? err.message : "Verification failed";
     await prisma.job.update({
       where: { id: jobId },
-      data: { status: "failed", error_message: message, completed_at: new Date() },
+      data: {
+        status: "failed",
+        error_message: message,
+        completed_at: new Date(),
+      },
     });
     throw err;
   }
@@ -89,7 +93,11 @@ async function handleExpireDrop({ dropId, jobId }: DropJobData): Promise<void> {
     const message = err instanceof Error ? err.message : "Expiration failed";
     await prisma.job.update({
       where: { id: jobId },
-      data: { status: "failed", error_message: message, completed_at: new Date() },
+      data: {
+        status: "failed",
+        error_message: message,
+        completed_at: new Date(),
+      },
     });
     throw err;
   }
@@ -104,7 +112,7 @@ const worker = new Worker<DropJobData>(
       await handleExpireDrop(job.data);
     }
   },
-  { connection }
+  { connection },
 );
 
 worker.on("ready", () => {
