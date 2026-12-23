@@ -1,36 +1,63 @@
-import "dotenv/config";
-import express, { NextFunction, Request, Response } from "express";
-import multer from "multer";
-import authRouter from "./routes/auth";
-import fileRouter from "./routes/file";
+import express from "express";
+import * as path from "path";
+import helmet from "helmet";
+import cors from "cors";
+import rateLimit from "express-rate-limit";
+import swaggerUi from "swagger-ui-express";
+import { env } from "./config/env";
+import dropsRouter from "./routes/v1/drops";
+import cryptoRouter from "./routes/v1/crypto";
+import webhooksRouter from "./routes/v1/webhooks";
+import healthRouter from "./routes/v1/health";
+import { openApiSpec } from "./docs/openapi";
 
-// Initializing express app
-const app = express();
-app.use(express.json());
+export const app = express();
 
-app.use("/auth", authRouter);
-app.use("/", fileRouter);
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", "data:", "blob:"],
+      },
+    },
+  })
+);
+app.use(cors());
+app.use(express.json({ limit: "2mb" }));
 
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  if (err instanceof multer.MulterError) {
-    const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
-    res.status(status).json({ error: err.message });
-    return;
-  }
-
-  if (
-    err instanceof SyntaxError &&
-    "status" in err &&
-    (err as { status?: number }).status === 400 &&
-    "body" in err
-  ) {
-    res.status(400).json({ error: "Invalid JSON payload" });
-    return;
-  }
-
-  console.error("Unhandled server error:", err);
-  res.status(500).json({ error: "Internal server error" });
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 
-const PORT = Number(process.env.PORT) || 3000;
-app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+app.use("/api/", apiLimiter);
+
+// Versioned public API
+app.use("/api/v1/health", healthRouter);
+app.use("/api/v1/drops", dropsRouter);
+app.use("/api/v1/crypto", cryptoRouter);
+app.use("/api/v1/webhooks", webhooksRouter);
+
+// Interactive Swagger UI
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
+
+// Static Zero-Signup Web UI
+const publicDir = path.resolve(process.cwd(), "public");
+app.use(express.static(publicDir));
+
+// Public Share Link page
+app.get("/s/:token", (_req, res) => {
+  res.sendFile(path.join(publicDir, "share.html"));
+});
+
+if (require.main === module) {
+  app.listen(env.PORT, () => {
+    console.log(`File_secure running on http://localhost:${env.PORT}`);
+    console.log(`Swagger API docs at http://localhost:${env.PORT}/docs`);
+  });
+}

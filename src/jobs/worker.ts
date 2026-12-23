@@ -1,147 +1,133 @@
-import "dotenv/config";
-import { Worker } from "bullmq";
+import { Worker, Job as BullJob } from "bullmq";
+import FileType from "file-type";
 import { connection } from "./queue";
 import { prisma } from "../prisma";
-import * as fs from "fs";
-import * as crypto from "crypto";
+import { getStorageProvider } from "../services/storage";
+import { FSEC_MAGIC, sha256Hex } from "../services/crypto";
+import { dispatchWebhooks } from "../services/webhooks";
 
-const JOB_TYPE = "sha256_hash";
+interface DropJobData {
+  dropId: string;
+  jobId: number;
+}
 
-/**
- * BullMQ Worker to process files asynchronously
- *
- * Listens to the "fileQueue" queue and:
- * - Fetches the file by ID from the database
- * - Marks its status (and Job record) as "processing"
- * - Reads the file content from disk
- * - Generates a SHA-256 hash of the file
- * - Stores the hash as `extracted_data` and updates status to "processed"
- * - Marks the Job record as "completed" with `completed_at`
- * - If an error occurs, sets status to "failed", logs the error, and rethrows
- *
- * @param {object} job - Job data from the queue
- * @param {number} job.data.fileId - ID of the file to be processed
- */
-export const worker = new Worker(
-  "fileQueue",
-  async (job) => {
-    const { fileId } = job.data as { fileId: number };
+async function handleVerifyDrop({ dropId, jobId }: DropJobData): Promise<void> {
+  const drop = await prisma.drop.findUnique({ where: { id: dropId } });
+  if (!drop || drop.status === "deleted" || drop.status === "expired") return;
 
-    // Fetch the file record from the database using Prisma
-    const file = await prisma.file.findUnique({ where: { id: fileId } });
+  await prisma.job.update({
+    where: { id: jobId },
+    data: { status: "processing", started_at: new Date() },
+  });
 
-    if (!file) {
-      console.warn(`File record ${fileId} not found for job ${job.id}`);
-      return;
+  try {
+    const storage = getStorageProvider();
+    const buffer = await storage.getObject(drop.storage_path);
+    const hash = sha256Hex(buffer);
+
+    let detectedMime = "application/octet-stream";
+    if (buffer.length >= 4 && buffer.subarray(0, 4).equals(FSEC_MAGIC)) {
+      detectedMime = "application/x-fsec-encrypted";
+    } else {
+      const ft = await FileType.fromBuffer(buffer);
+      if (ft?.mime) detectedMime = ft.mime;
     }
 
-    const startedAt = new Date();
+    await prisma.drop.update({
+      where: { id: dropId },
+      data: {
+        sha256_hash: hash,
+        detected_mime: detectedMime,
+      },
+    });
 
-    // Update the file and job status to "processing" in the database
-    await prisma.$transaction([
-      prisma.file.update({
-        where: { id: fileId },
-        data: { status: "processing" },
-      }),
-      prisma.job.upsert({
-        where: { fileId },
-        update: {
-          status: "processing",
-          error_message: null,
-          started_at: startedAt,
-          completed_at: null,
-        },
-        create: {
-          fileId,
-          job_type: JOB_TYPE,
-          status: "processing",
-          started_at: startedAt,
-        },
-      }),
-    ]);
+    await prisma.job.update({
+      where: { id: jobId },
+      data: { status: "completed", completed_at: new Date() },
+    });
 
-    try {
-      // Read the contents of the uploaded file from its storage path
-      const fileBuffer = await fs.promises.readFile(file.storage_path);
+    await dispatchWebhooks("drop.verified", {
+      token: drop.token,
+      sha256_hash: hash,
+      detected_mime: detectedMime,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Verification failed";
+    await prisma.job.update({
+      where: { id: jobId },
+      data: {
+        status: "failed",
+        error_message: message,
+        completed_at: new Date(),
+      },
+    });
+    throw err;
+  }
+}
 
-      // Generate a SHA-256 hash of the file contents
-      const hash = crypto.createHash("sha256").update(fileBuffer).digest("hex");
+async function handleExpireDrop({ dropId, jobId }: DropJobData): Promise<void> {
+  const drop = await prisma.drop.findUnique({ where: { id: dropId } });
+  if (!drop) return;
 
-      // Simulate some processing time
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+  await prisma.job.update({
+    where: { id: jobId },
+    data: { status: "processing", started_at: new Date() },
+  });
 
-      const completedAt = new Date();
+  try {
+    if (drop.status === "active") {
+      const storage = getStorageProvider();
+      await storage.deleteObject(drop.storage_path);
+      await prisma.drop.update({
+        where: { id: dropId },
+        data: { status: "expired" },
+      });
+      await dispatchWebhooks("drop.expired", { token: drop.token });
+    }
 
-      // Update the file and job records to mark processing complete
-      await prisma.$transaction([
-        prisma.file.update({
-          where: { id: fileId },
-          data: {
-            status: "processed",
-            extracted_data: hash,
-          },
-        }),
-        prisma.job.update({
-          where: { fileId },
-          data: {
-            status: "completed",
-            error_message: null,
-            completed_at: completedAt,
-          },
-        }),
-      ]);
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
-      const completedAt = new Date();
-      console.error(`Failed to process file ${fileId}:`, err);
+    await prisma.job.update({
+      where: { id: jobId },
+      data: { status: "completed", completed_at: new Date() },
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Expiration failed";
+    await prisma.job.update({
+      where: { id: jobId },
+      data: {
+        status: "failed",
+        error_message: message,
+        completed_at: new Date(),
+      },
+    });
+    throw err;
+  }
+}
 
-      // If any error occurs during processing, mark file and job status as "failed"
-      try {
-        await prisma.$transaction([
-          prisma.file.update({
-            where: { id: fileId },
-            data: { status: "failed" },
-          }),
-          prisma.job.update({
-            where: { fileId },
-            data: {
-              status: "failed",
-              error_message: errorMessage,
-              completed_at: completedAt,
-            },
-          }),
-        ]);
-      } catch (dbErr) {
-        console.error(`Failed to update failure status for file ${fileId}:`, dbErr);
-      }
-
-      // Rethrow so BullMQ marks the job as failed instead of completed
-      throw err;
+const worker = new Worker<DropJobData>(
+  "dropQueue",
+  async (job: BullJob<DropJobData>) => {
+    if (job.name === "verify_drop") {
+      await handleVerifyDrop(job.data);
+    } else if (job.name === "expire_drop") {
+      await handleExpireDrop(job.data);
     }
   },
-  { connection }
+  { connection },
 );
 
-worker.on("completed", (job) => {
-  console.log(`Job ${job.id} completed for file ${job.data?.fileId}`);
+worker.on("ready", () => {
+  console.log("File_secure worker is ready and listening on dropQueue");
 });
 
 worker.on("failed", (job, err) => {
-  console.error(`Job ${job?.id} failed for file ${job?.data?.fileId}:`, err.message);
-});
-
-worker.on("error", (err) => {
-  console.error("Worker error:", err.message);
+  console.error(`Job ${job?.name} (${job?.id}) failed:`, err.message);
 });
 
 const shutdown = async () => {
   await worker.close();
   await connection.quit();
-  await prisma.$disconnect();
   process.exit(0);
 };
 
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
-
-console.log("File processing worker started and listening to fileQueue");

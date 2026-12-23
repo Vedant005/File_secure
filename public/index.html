@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>File_secure — Free Zero-Signup File Encryption</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>File_secure <span class="badge">No Sign-In • AES-256-GCM</span></h1>
+        <p>Encrypt files locally in your browser (files never leave your device) or create zero-knowledge expiring share links.</p>
+      </div>
+      <nav class="nav-links">
+        <a href="/docs" target="_blank">Developer API (/docs)</a>
+      </nav>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="files">Encrypt / Decrypt Files</button>
+      <button class="tab-btn" data-tab="share">Zero-Knowledge Share Drop</button>
+      <button class="tab-btn" data-tab="notes">Secret Text / Notes</button>
+      <button class="tab-btn" data-tab="verify">Verify SHA-256</button>
+    </div>
+
+    <!-- TAB 1: LOCAL FILE ENCRYPTION / DECRYPTION -->
+    <section id="tab-files" class="card tab-panel active">
+      <div class="row">
+        <div>
+          <label for="fileMode">Operation</label>
+          <select id="fileMode">
+            <option value="encrypt">Encrypt Files (.fsec) — Local Only</option>
+            <option value="decrypt">Decrypt (.fsec) Files — Local Only</option>
+          </select>
+        </div>
+        <div>
+          <label for="filePassword">Password (optional if using Keyfile)</label>
+          <div class="input-group">
+            <input type="password" id="filePassword" placeholder="Enter strong password..." />
+            <button type="button" class="btn btn-secondary" id="genPassBtn">Generate</button>
+          </div>
+          <div class="meter"><div class="meter-fill" id="pwMeterFill"></div></div>
+          <small id="pwStrengthLabel" style="color: var(--muted);">Strength: Empty</small>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="keyfileInput">Optional Keyfile (2FA Encryption)</label>
+          <div class="input-group">
+            <input type="file" id="keyfileInput" />
+            <button type="button" class="btn btn-secondary" id="genKeyfileBtn">New .key</button>
+          </div>
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <label class="checkbox-row">
+            <input type="checkbox" id="stripExifCheck" checked />
+            Strip image EXIF/GPS metadata before encrypting
+          </label>
+        </div>
+      </div>
+
+      <div class="dropzone" id="fileDropzone">
+        <strong>Drop one or more files here, or click to select</strong>
+        <p>100% client-side via Web Crypto API (PBKDF2 600k + AES-256-GCM). Zero network upload.</p>
+        <input type="file" id="fileInput" multiple class="hidden" />
+      </div>
+
+      <ul class="file-list" id="selectedFilesList"></ul>
+
+      <button type="button" class="btn" id="runFileCryptoBtn" disabled>Encrypt Locally</button>
+      <div id="fileStatus" class="status-box hidden"></div>
+    </section>
+
+    <!-- TAB 2: ZERO-KNOWLEDGE EPHEMERAL SHARE DROP -->
+    <section id="tab-share" class="card tab-panel">
+      <div class="dropzone" id="shareDropzone">
+        <strong>Drop a file to encrypt &amp; share</strong>
+        <p>Encrypted in your browser before upload. The decryption key stays in the URL #fragment and is never sent to the server.</p>
+        <input type="file" id="shareFileInput" class="hidden" />
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="shareTtl">Auto-Expire After</label>
+          <select id="shareTtl">
+            <option value="15">15 Minutes</option>
+            <option value="60">1 Hour</option>
+            <option value="1440" selected>24 Hours</option>
+            <option value="10080">7 Days</option>
+          </select>
+        </div>
+        <div>
+          <label for="shareMaxDownloads">Max Downloads</label>
+          <select id="shareMaxDownloads">
+            <option value="1" selected>1 (Burn After Reading)</option>
+            <option value="5">5 Downloads</option>
+            <option value="25">25 Downloads</option>
+            <option value="">Unlimited until expiry</option>
+          </select>
+        </div>
+        <div>
+          <label for="sharePasscode">Optional Server Passcode</label>
+          <input type="password" id="sharePasscode" placeholder="Leave blank for none" />
+        </div>
+      </div>
+
+      <button type="button" class="btn" id="createShareBtn" disabled>Encrypt &amp; Create Share Link</button>
+      <div id="shareStatus" class="status-box hidden"></div>
+    </section>
+
+    <!-- TAB 3: SECRET TEXT / NOTES -->
+    <section id="tab-notes" class="card tab-panel">
+      <div class="row">
+        <div>
+          <label for="notePassword">Password</label>
+          <input type="password" id="notePassword" placeholder="Enter password..." />
+        </div>
+        <div style="display:flex; align-items:flex-end; gap:8px;">
+          <button type="button" class="btn" id="encryptNoteBtn">Encrypt Text</button>
+          <button type="button" class="btn btn-secondary" id="decryptNoteBtn">Decrypt Text</button>
+        </div>
+      </div>
+      <label for="noteInput">Plaintext or Armored Encrypted Text</label>
+      <textarea id="noteInput" placeholder="Paste sensitive notes, .env keys, or FSEC:... armored ciphertext here"></textarea>
+      <div id="noteStatus" class="status-box hidden"></div>
+    </section>
+
+    <!-- TAB 4: SHA-256 INTEGRITY VERIFIER -->
+    <section id="tab-verify" class="card tab-panel">
+      <div class="dropzone" id="verifyDropzone">
+        <strong>Drop any file to compute its SHA-256 checksum locally</strong>
+        <p>No upload required.</p>
+        <input type="file" id="verifyFileInput" class="hidden" />
+      </div>
+      <label for="expectedHashInput">Expected SHA-256 Hash (optional — paste to compare)</label>
+      <input type="text" id="expectedHashInput" class="mono" placeholder="e.g. e3b0c44298fc1c149afbf4c8996fb924..." />
+      <div id="verifyStatus" class="status-box hidden"></div>
+    </section>
+  </div>
+
+  <script src="/crypto.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

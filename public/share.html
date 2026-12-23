@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>File_secure — Decrypt Shared File</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>File_secure <span class="badge">Zero-Knowledge Drop</span></h1>
+        <p>This file is decrypted locally in your browser using the key in your link.</p>
+      </div>
+      <nav class="nav-links">
+        <a href="/">Encrypt Your Own Files</a>
+      </nav>
+    </header>
+
+    <section class="card">
+      <div id="dropInfo">Loading drop metadata...</div>
+      <div id="passcodeBox" class="hidden" style="margin-top: 14px;">
+        <label for="dropPasscode">Passcode Required</label>
+        <input type="password" id="dropPasscode" placeholder="Enter sender passcode..." />
+      </div>
+      <div style="margin-top: 16px;">
+        <button type="button" class="btn" id="downloadDecryptBtn" disabled>Download &amp; Decrypt</button>
+      </div>
+      <div id="shareDownloadStatus" class="status-box hidden"></div>
+    </section>
+  </div>
+
+  <script src="/crypto.js"></script>
+  <script>
+    (() => {
+      const token = window.location.pathname.split("/").pop();
+      const urlKey = window.location.hash.replace(/^#/, "");
+      const dropInfo = document.getElementById("dropInfo");
+      const passcodeBox = document.getElementById("passcodeBox");
+      const dropPasscode = document.getElementById("dropPasscode");
+      const btn = document.getElementById("downloadDecryptBtn");
+      const statusBox = document.getElementById("shareDownloadStatus");
+
+      let metadata = null;
+
+      async function loadMeta() {
+        const res = await fetch(`/api/v1/drops/${encodeURIComponent(token)}`);
+        const data = await res.json();
+        if (!res.ok) {
+          dropInfo.innerHTML = `<span style="color:var(--danger);">${data.error || "Drop unavailable"}</span>`;
+          return;
+        }
+        metadata = data;
+        const remaining = data.maxDownloads ? `${data.maxDownloads - data.downloadCount} left` : "Unlimited";
+        dropInfo.innerHTML = `
+          <strong>${data.originalFilename}</strong><br/>
+          <small style="color:var(--muted);">
+            Size: ${(data.sizeBytes / 1024).toFixed(1)} KB • Downloads: ${remaining} • Expires: ${new Date(data.expiresAt).toLocaleString()}
+          </small>
+        `;
+        if (data.requiresPasscode) passcodeBox.classList.remove("hidden");
+        btn.disabled = false;
+      }
+
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        statusBox.className = "status-box";
+        statusBox.textContent = "Downloading and decrypting in browser...";
+        statusBox.classList.remove("hidden");
+
+        try {
+          const res = await fetch(`/api/v1/drops/${encodeURIComponent(token)}/download`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ passcode: dropPasscode.value || undefined }),
+          });
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || "Download failed");
+          }
+
+          const cipherBuf = await res.arrayBuffer();
+          let outBytes;
+          if (metadata.isClientEncrypted) {
+            if (!urlKey) throw new Error("Missing decryption key in URL #fragment.");
+            outBytes = await window.FsecCrypto.decryptBytes(cipherBuf, { password: urlKey });
+          } else {
+            outBytes = new Uint8Array(cipherBuf);
+          }
+
+          const blob = new Blob([outBytes], { type: "application/octet-stream" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = metadata.originalFilename || "decrypted_file";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+          statusBox.className = "status-box success";
+          statusBox.textContent = "Decrypted and downloaded successfully!";
+        } catch (err) {
+          statusBox.className = "status-box error";
+          statusBox.textContent = err.message;
+          btn.disabled = false;
+        }
+      });
+
+      loadMeta();
+    })();
+  </script>
+</body>
+</html>

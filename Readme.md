@@ -1,131 +1,47 @@
-# 📁 Secure File Upload & Metadata Processing Microservice
+# File_secure — Zero-Signup File Encryption & Ephemeral Sharing
 
-A secure file upload service in Node.js that stores file metadata in a database, runs background processing tasks, and tracks the status of those tasks.
+A free, zero-login **File Encryption & Zero-Knowledge Sharing Platform** inspired by browser-first privacy tools, backed by a Node.js + Express + Prisma + BullMQ + Redis microservice.
 
-## How to Run Locally
+## Features
 
-### Tech Stack
+### For Normal Users (No Sign-In Required)
+- **100% Client-Side File Encryption & Decryption (`.fsec`)**: Encrypts files locally in your browser using Web Crypto API (`AES-256-GCM` + `PBKDF2-SHA256` 600,000 iterations). Files never leave your device.
+- **Keyfile + Password (2FA)**: Encrypt with a password, a `.key` file, or both.
+- **Passphrase Generator & Strength Meter**: Generate strong cryptographic passphrases with real-time entropy feedback.
+- **Image EXIF / Metadata Stripper**: Strip GPS & camera metadata from JPEG/PNG/WebP images before encryption.
+- **Secret Text / Notes**: Encrypt sensitive text snippets into copyable `FSEC1:...` armored strings.
+- **Local SHA-256 Verifier**: Compute and verify file checksums locally without uploading.
+- **Zero-Knowledge Ephemeral Share Drops**: Encrypt in-browser, upload only ciphertext, and share a `/s/:token#key` link with auto-expiry, burn-after-reading, and optional passcode.
 
-- Node.js ≥ 18
-- PostgreSQL
-- Redis
-- Yarn or npm
+### For Developers
+- **Versioned REST API (`/api/v1`)** with interactive **Swagger UI** at `/docs`.
+- **Stateless CLI/CI Crypto Endpoints**: `POST /api/v1/crypto/encrypt` & `/decrypt`.
+- **Ephemeral Drop API**: `POST /api/v1/drops`, `GET /api/v1/drops/:token`, `POST /api/v1/drops/:token/download`, `DELETE /api/v1/drops/:token`.
+- **Pluggable Storage**: Local disk (`./storage`) or S3/MinIO/R2 (`STORAGE_DRIVER=s3`).
+- **BullMQ Background Worker**: Verifies ciphertext hashes and automatically purges expired drops.
+- **HMAC-SHA256 Webhooks**: Subscribe to `drop.created`, `drop.verified`, `drop.downloaded`, and `drop.expired`.
 
-### 📦 Setup
+## Quick Start
 
-1. **Clone the repository:**
-
-   ```bash
-   git clone    https://github.com/Vedant005/File_secure.git
-
-   cd file_secure
-   ```
-
-2. Install Dependencies
-
-   ```
-   npm install
-   ```
-
-3. Create and configure .env
-
+### Option 1: Docker Compose (Recommended)
+```bash
+docker compose up --build
 ```
-PORT=3000
-JWT_SECRET=your_jwt_secret
-DATABASE_URL=postgresql://user:password@localhost:5432/upload_service
-REDIS_PORT=6379
-```
+Open `http://localhost:3000` (Web UI) or `http://localhost:3000/docs` (Swagger API).
 
-4. Generate and migrate Prisma schema:
-
-```
-npx prisma migrate dev --name init
+### Option 2: Local Development
+```bash
+npm install
+cp .env.example .env
+npx prisma generate
+npx prisma migrate dev
+npm run dev      # API + Web UI
+npm run worker   # BullMQ verification & auto-expiry worker
 ```
 
-5. Run the app and worker
-
-- Server:
-
+## Verification
+```bash
+npx tsc --noEmit
+npm run build
+npm test
 ```
-npm run dev
-```
-
-- Worker:
-
-```
-npm run worker
-```
-
-### API Documentation
-
-1.  Authentication
-
-POST /auth/login
-
-```json
-{
-  "email": "testing@dmail.com",
-  "password": "testingPass"
-}
-```
-
-2.  Upload File
-    POST /upload
-
-Headers:
-
-```
-Authorization: Bearer <token>
-Content-Type: multipart/form-data
-```
-
-FormData:
-
-- file: any file format (required)
-- title: string (optional)
-- description : string (optional)
-
-Response:
-
-```json
-{
-  "id": 1,
-  "status": "uploaded"
-}
-```
-
-3. Get File Status
-
-GET /files/:id
-
-```
-Authorization: Bearer <token>
-```
-
-Response:
-
-```json
-{
-  "id": 1,
-  "title": "My File",
-  "description": "Some papers",
-  "original_filename": "example.txt",
-  "status": "processed",
-  "extracted_data": "abc123filehash...",
-  "uploaded_at": "2025-05-31T08:00:00.000Z"
-}
-```
-
-A rough API Flow :
-
-1. POST /auth/login
-   → Receive JWT
-
-2. POST /upload (with file + metadata)
-   → Returns file ID + status uploaded
-
-3. Background job picks up and processes file
-   → Updates DB status to processed
-
-4. GET /files/:id
-   → Returns file info, status, and extracted result

@@ -1,10 +1,8 @@
-// types defined for user and file as Express Request object does not include these properties
+import * as express from "express";
+
 declare global {
   namespace Express {
     interface Request {
-      user?: {
-        id: number;
-      };
       file?: Express.Multer.File;
     }
   }
