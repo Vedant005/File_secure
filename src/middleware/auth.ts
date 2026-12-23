@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import * as jwt from "jsonwebtoken";
+import { verifyToken } from "../utils/jwtToken";
 
 /**
  * Middleware to authenticate user using JWT token
@@ -13,22 +13,24 @@ export const authenticateToken = (
   next: NextFunction
 ): void => {
   const authHeader = req.headers["authorization"];
-  const token = authHeader?.split(" ")[1];
+  const token =
+    authHeader && authHeader.startsWith("Bearer ")
+      ? authHeader.slice(7).trim()
+      : undefined;
 
   if (!token) {
     res.status(401).json({ message: "Access token required" });
     return;
   }
 
-  const jwtSecret = process.env.JWT_SECRET;
-  if (!jwtSecret) {
+  if (!process.env.JWT_SECRET) {
     res.status(500).json({ message: "JWT Secret not configured" });
     return;
   }
 
   try {
-    const payload = jwt.verify(token, jwtSecret);
-    (req as any).user = payload;
+    const payload = verifyToken(token);
+    req.user = { id: payload.id };
     next();
   } catch {
     res.status(403).json({ message: "Invalid or expired token" });
