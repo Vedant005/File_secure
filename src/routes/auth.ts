@@ -6,8 +6,6 @@ const router = express.Router();
 // auth routes
 
 router.post("/register", registerUser);
-router.post("/login", (req, res, next) => {
-  loginUser(req, res).catch(next);
-});
+router.post("/login", loginUser);
 
 export default router;
