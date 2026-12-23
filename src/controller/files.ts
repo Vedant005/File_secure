@@ -1,6 +1,8 @@
-import { Request, Response, RequestHandler } from "express";
+import { Request, Response } from "express";
 import { prisma } from "../prisma";
 import { fileQueue } from "../jobs/queue";
+
+const JOB_TYPE = "sha256_hash";
 
 // Upload File
 /**
@@ -14,35 +16,74 @@ export const uploadFile = async (
 ): Promise<void> => {
   try {
     const userId = req.user?.id;
-
-    const { title, description } = req.body;
+    const { title, description } = req.body ?? {};
 
     if (!userId) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
+
     const file = req.file;
     if (!file) {
       res.status(400).json({ error: "No file uploaded" });
       return;
     }
 
-    const newFile = await prisma.file.create({
-      data: {
-        userId,
-        original_filename: file.originalname,
-        storage_path: file.path,
-        title,
-        description,
-        status: "uploaded",
-      },
+    const newFile = await prisma.$transaction(async (tx) => {
+      const createdFile = await tx.file.create({
+        data: {
+          userId,
+          original_filename: file.originalname,
+          storage_path: file.path,
+          title,
+          description,
+          status: "uploaded",
+        },
+      });
+
+      await tx.job.create({
+        data: {
+          fileId: createdFile.id,
+          job_type: JOB_TYPE,
+          status: "queued",
+        },
+      });
+
+      return createdFile;
     });
 
     // BullMQ queue
-    await fileQueue.add("processFile", { fileId: newFile.id });
+    try {
+      await fileQueue.add("processFile", { fileId: newFile.id });
+    } catch (queueError) {
+      const errorMessage =
+        queueError instanceof Error ? queueError.message : String(queueError);
+      console.error(`Failed to enqueue file ${newFile.id}:`, queueError);
+      try {
+        await prisma.$transaction([
+          prisma.file.update({
+            where: { id: newFile.id },
+            data: { status: "failed" },
+          }),
+          prisma.job.update({
+            where: { fileId: newFile.id },
+            data: {
+              status: "failed",
+              error_message: errorMessage,
+              completed_at: new Date(),
+            },
+          }),
+        ]);
+      } catch (dbError) {
+        console.error(`Failed to mark file ${newFile.id} as failed:`, dbError);
+      }
+      res.status(500).json({ error: "Failed to enqueue file processing" });
+      return;
+    }
 
-    res.status(201).json({ fileId: newFile.id, status: "uploaded" });
+    res.status(201).json({ id: newFile.id, status: "uploaded" });
   } catch (error) {
+    console.error("Upload file error:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 };
@@ -63,10 +104,17 @@ export const getFileStatus = async (
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
-    const fileId = Number(req.params.id);
+
+    const rawId = req.params.id;
+    const fileId = Number(rawId);
+    if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(fileId) || fileId <= 0) {
+      res.status(400).json({ error: "Invalid file ID" });
+      return;
+    }
 
     const file = await prisma.file.findUnique({
       where: { id: fileId },
+      include: { job: true },
     });
 
     if (!file || file.userId !== userId) {
@@ -82,8 +130,18 @@ export const getFileStatus = async (
       extracted_data: file.extracted_data,
       uploaded_at: file.uploaded_at,
       original_filename: file.original_filename,
+      job: file.job
+        ? {
+            job_type: file.job.job_type,
+            status: file.job.status,
+            error_message: file.job.error_message,
+            started_at: file.job.started_at,
+            completed_at: file.job.completed_at,
+          }
+        : null,
     });
   } catch (error) {
+    console.error("Get file status error:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 };
