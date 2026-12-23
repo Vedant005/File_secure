@@ -1,11 +1,10 @@
-import { User } from "@prisma/client";
-import * as express from "express";
-
-// types defined for user and file as Express Request object does not include the user property
+// types defined for user and file as Express Request object does not include these properties
 declare global {
   namespace Express {
     interface Request {
-      user?: User;
+      user?: {
+        id: number;
+      };
       file?: Express.Multer.File;
     }
   }
