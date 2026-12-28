@@ -41,6 +41,14 @@ export async function scheduleExpireDrop(
   );
 }
 
+export async function enqueueWebhookDelivery(deliveryId: number): Promise<void> {
+  await dropQueue.add(
+    "deliver_webhook",
+    { deliveryId },
+    { attempts: 5, backoff: { type: "exponential", delay: 3000 }, removeOnComplete: true }
+  );
+}
+
 export async function ensureCleanupSweepJob(): Promise<void> {
   await dropQueue.upsertJobScheduler(
     "sweep-expired-drops",

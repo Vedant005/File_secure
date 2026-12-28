@@ -4,11 +4,12 @@ import FileType from "file-type";
 import { connection, ensureCleanupSweepJob } from "./queue";
 import { prisma } from "../prisma";
 import { getStorageProvider } from "../services/storage";
-import { dispatchWebhooks } from "../services/webhooks";
+import { dispatchWebhooks, deliverWebhookAttempt } from "../services/webhooks";
 
 interface DropJobData {
   dropId?: string;
   jobId?: number;
+  deliveryId?: number;
 }
 
 const HEADER_PEEK_BYTES = 4096;
@@ -165,6 +166,8 @@ const worker = new Worker<DropJobData>(
       await handleExpireDrop(job.data);
     } else if (job.name === "sweep_expired_drops") {
       await handleSweepExpiredDrops();
+    } else if (job.name === "deliver_webhook" && job.data.deliveryId) {
+      await deliverWebhookAttempt(job.data.deliveryId);
     }
   },
   { connection }
