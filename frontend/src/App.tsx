@@ -13,6 +13,8 @@ const RequestDropPage = lazy(() => import("./pages/RequestDropPage"));
 const ReceiveRequestPage = lazy(() => import("./pages/ReceiveRequestPage"));
 const DeveloperPage = lazy(() => import("./pages/DeveloperPage"));
 const AdvancedCryptoPage = lazy(() => import("./pages/AdvancedCryptoPage"));
+const P2PPage = lazy(() => import("./pages/P2PPage"));
+const ToolsPage = lazy(() => import("./pages/ToolsPage"));
 
 function PageLoader() {
   return (
@@ -33,6 +35,8 @@ export function App() {
             <Route path="/s/:token" element={<ReceiveDropPage />} />
             <Route path="/request" element={<RequestDropPage />} />
             <Route path="/r/:token" element={<ReceiveRequestPage />} />
+            <Route path="/p2p" element={<P2PPage />} />
+            <Route path="/tools" element={<ToolsPage />} />
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/verify" element={<VerifyPage />} />
             <Route path="/advanced" element={<AdvancedCryptoPage />} />

@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
+  Eraser,
   FileSignature,
   FileText,
   History,
   Inbox,
   Lock,
   Moon,
+  Radio,
   Share2,
   ShieldCheck,
   Sun,
@@ -19,7 +21,9 @@ const NAV_ITEMS = [
   { to: "/", label: "Encrypt", icon: Lock, end: true },
   { to: "/share", label: "Share Drop", icon: Share2 },
   { to: "/request", label: "Request File", icon: Inbox },
-  { to: "/notes", label: "Secret Notes", icon: FileText },
+  { to: "/p2p", label: "P2P", icon: Radio },
+  { to: "/tools", label: "Metadata", icon: Eraser },
+  { to: "/notes", label: "Notes", icon: FileText },
   { to: "/verify", label: "Verify Hash", icon: ShieldCheck },
   { to: "/advanced", label: "Sign & Split", icon: FileSignature },
   { to: "/my-drops", label: "My Drops", icon: History },
