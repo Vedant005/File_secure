@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>File_secure — Zero-Knowledge Encryption & Ephemeral Sharing</title>
+    <meta
+      name="description"
+      content="Encrypt files locally with standard age (Post-Quantum hybrid) or share zero-knowledge expiring links with zero sign-up."
+    />
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("fs:theme:v1");
+          const prefersLight =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: light)").matches;
+          const theme = saved === "light" || saved === "dark"
+            ? saved
+            : prefersLight
+              ? "light"
+              : "dark";
+          document.documentElement.classList.toggle("dark", theme === "dark");
+          document.documentElement.classList.toggle("light", theme === "light");
+        } catch {}
+      })();
+    </script>
+  </head>
+  <body class="bg-bg text-fg antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
