@@ -351,3 +351,18 @@ export async function adminListWebhookDeliveries(
   if (!res.ok) throw new Error(data.error || "Failed to load deliveries");
   return data.deliveries;
 }
+
+// --- Phase 3: Direct WebRTC P2P config ---
+
+export interface P2PConfigResponse {
+  signalingPath: string;
+  iceServers: RTCIceServer[];
+  turnEnabled: boolean;
+}
+
+export async function fetchP2PConfig(): Promise<P2PConfigResponse> {
+  const res = await fetch("/api/v1/p2p/config");
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Failed to load P2P config");
+  return data;
+}
