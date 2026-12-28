@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Drop {
+  id                  String   @id @default(uuid())
+  token               String   @unique
+  delete_token_hash   String
+  original_filename   String   @default("encrypted.bin")
+  encrypted_meta      String?
+  encryption_mode     String   @default("url-fragment")
+  is_bundle           Boolean  @default(false)
+  kdf_salt            String?
+  kdf_memory_kib      Int?
+  kdf_iterations      Int?
+  chunk_nonce_prefix  String?
+  chunk_size          Int?
+  auth_key_hash       String?
+  storage_path        String
+  storage_driver      String   @default("local")
+  size_bytes          Int      @default(0)
+  sha256_hash         String?
+  detected_mime       String?
+  is_client_encrypted Boolean  @default(true)
+  max_downloads       Int?
+  download_count      Int      @default(0)
+  passcode_hash       String?
+  expires_at          DateTime
+  status              String   @default("active")
+  requestId           String?
+  created_at          DateTime @default(now())
+  jobs                Job[]
+
+  @@index([expires_at])
+  @@index([status])
+  @@index([created_at])
+}
+
+model Job {
+  id            Int       @id @default(autoincrement())
+  drop          Drop      @relation(fields: [dropId], references: [id], onDelete: Cascade)
+  dropId        String
+  job_type      String
+  status        String    @default("queued")
+  error_message String?
+  started_at    DateTime?
+  completed_at  DateTime?
+
+  @@index([dropId])
+}
+
+model ApiKey {
+  id           String    @id @default(uuid())
+  name         String
+  key_prefix   String
+  key_hash     String    @unique
+  scopes       String[]
+  last_used_at DateTime?
+  revoked_at   DateTime?
+  created_at   DateTime  @default(now())
+}
+
+model Webhook {
+  id         String   @id @default(uuid())
+  url        String
+  secret     String
+  events     String[]
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+}
