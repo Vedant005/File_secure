@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
+  FileSignature,
   FileText,
   History,
+  Inbox,
   Lock,
   Moon,
   Share2,
   ShieldCheck,
   Sun,
+  Terminal,
   ExternalLink,
 } from "lucide-react";
 import { fetchHealth } from "../lib/api";
@@ -15,9 +18,12 @@ import { fetchHealth } from "../lib/api";
 const NAV_ITEMS = [
   { to: "/", label: "Encrypt", icon: Lock, end: true },
   { to: "/share", label: "Share Drop", icon: Share2 },
+  { to: "/request", label: "Request File", icon: Inbox },
   { to: "/notes", label: "Secret Notes", icon: FileText },
   { to: "/verify", label: "Verify Hash", icon: ShieldCheck },
+  { to: "/advanced", label: "Sign & Split", icon: FileSignature },
   { to: "/my-drops", label: "My Drops", icon: History },
+  { to: "/developer", label: "Developer", icon: Terminal },
 ];
 
 export function Layout() {

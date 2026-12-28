@@ -9,6 +9,10 @@ const ReceiveDropPage = lazy(() => import("./pages/ReceiveDropPage"));
 const NotesPage = lazy(() => import("./pages/NotesPage"));
 const VerifyPage = lazy(() => import("./pages/VerifyPage"));
 const MyDropsPage = lazy(() => import("./pages/MyDropsPage"));
+const RequestDropPage = lazy(() => import("./pages/RequestDropPage"));
+const ReceiveRequestPage = lazy(() => import("./pages/ReceiveRequestPage"));
+const DeveloperPage = lazy(() => import("./pages/DeveloperPage"));
+const AdvancedCryptoPage = lazy(() => import("./pages/AdvancedCryptoPage"));
 
 function PageLoader() {
   return (
@@ -27,9 +31,13 @@ export function App() {
             <Route path="/" element={<EncryptPage />} />
             <Route path="/share" element={<SharePage />} />
             <Route path="/s/:token" element={<ReceiveDropPage />} />
+            <Route path="/request" element={<RequestDropPage />} />
+            <Route path="/r/:token" element={<ReceiveRequestPage />} />
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/verify" element={<VerifyPage />} />
+            <Route path="/advanced" element={<AdvancedCryptoPage />} />
             <Route path="/my-drops" element={<MyDropsPage />} />
+            <Route path="/developer" element={<DeveloperPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
