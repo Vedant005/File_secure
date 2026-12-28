@@ -9,6 +9,9 @@ import { env } from "./config/env";
 import dropsRouter from "./routes/v1/drops";
 import cryptoRouter from "./routes/v1/crypto";
 import webhooksRouter from "./routes/v1/webhooks";
+import apiKeysRouter from "./routes/v1/apiKeys";
+import requestsRouter from "./routes/v1/requests";
+import adminRouter from "./routes/v1/admin";
 import healthRouter from "./routes/v1/health";
 import { openApiSpec } from "./docs/openapi";
 import { errorHandler } from "./middleware/errorHandler";
@@ -74,6 +77,9 @@ app.use("/api/v1/health", healthRouter);
 app.use("/api/v1/drops", dropsRouter);
 app.use("/api/v1/crypto", cryptoRouter);
 app.use("/api/v1/webhooks", webhooksRouter);
+app.use("/api/v1/api-keys", apiKeysRouter);
+app.use("/api/v1/requests", requestsRouter);
+app.use("/api/v1/admin", adminRouter);
 
 // Interactive Swagger UI
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
