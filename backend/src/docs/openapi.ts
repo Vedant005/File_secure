@@ -2,142 +2,90 @@ export const openApiSpec = {
   openapi: "3.0.3",
   info: {
     title: "File_secure API",
-    version: "2.0.0",
+    version: "2.1.0",
     description:
-      "Zero-signup, zero-knowledge file encryption & ephemeral sharing API. Supports standard age (.age) with hybrid Post-Quantum ML-KEM-768+X25519 keys, HKDF chunked AES-256-GCM drops, optional S3/R2 presigned direct uploads, atomic burn-after-reading, and HMAC-signed webhooks.",
+      "Zero-signup, zero-knowledge file encryption & ephemeral sharing API. Supports standard age (.age) with hybrid Post-Quantum ML-KEM-768+X25519 keys, HKDF chunked AES-256-GCM drops, Reverse Share encrypted dropboxes, scoped API keys, SSRF-safe HMAC webhooks with retries, and Developer Console overview.",
   },
   servers: [{ url: "/api/v1" }],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        description: "ADMIN_TOKEN or scoped ApiKey (fsec_...)",
+      },
+    },
+  },
   paths: {
     "/health": {
       get: {
         summary: "Service healthcheck",
-        responses: {
-          "200": { description: "Postgres and Redis healthy" },
-          "503": { description: "Degraded dependency" },
-        },
+        responses: { "200": { description: "Postgres and Redis healthy" }, "503": { description: "Degraded" } },
       },
     },
     "/drops": {
-      post: {
-        summary: "Upload a zero-knowledge encrypted drop (streaming disk temp storage)",
-        requestBody: {
-          required: true,
-          content: {
-            "multipart/form-data": {
-              schema: {
-                type: "object",
-                required: ["file"],
-                properties: {
-                  file: { type: "string", format: "binary" },
-                  encryptedMeta: { type: "string", description: "Base64 AES-GCM encrypted JSON metadata" },
-                  encryptionMode: { type: "string", enum: ["url-fragment", "password", "age"] },
-                  isBundle: { type: "boolean", default: false },
-                  kdfSalt: { type: "string" },
-                  kdfMemoryKiB: { type: "integer" },
-                  kdfIterations: { type: "integer" },
-                  chunkNoncePrefix: { type: "string" },
-                  chunkSize: { type: "integer" },
-                  authKeyHash: { type: "string" },
-                  ttlMinutes: { type: "integer", default: 1440 },
-                  maxDownloads: { type: "integer" },
-                  passcode: { type: "string" },
-                },
-              },
-            },
-          },
-        },
-        responses: { "201": { description: "Drop created" } },
-      },
+      post: { summary: "Upload a zero-knowledge encrypted drop", responses: { "201": { description: "Drop created" } } },
     },
     "/drops/presign": {
-      post: {
-        summary: "Request a presigned S3/R2 upload URL (requires STORAGE_DRIVER=s3)",
-        responses: { "201": { description: "Presigned URL issued" }, "501": { description: "Not enabled on local driver" } },
-      },
+      post: { summary: "Request a presigned S3/R2 upload URL", responses: { "201": { description: "Presigned URL issued" }, "501": { description: "Local driver" } } },
     },
     "/drops/{token}/complete": {
-      post: {
-        summary: "Finalize a presigned S3/R2 upload and queue verification/expiry jobs",
-        parameters: [
-          { name: "token", in: "path", required: true, schema: { type: "string" } },
-          { name: "X-Delete-Token", in: "header", required: true, schema: { type: "string" } },
-        ],
-        responses: { "200": { description: "Drop activated" } },
-      },
+      post: { summary: "Finalize a presigned S3/R2 upload", responses: { "200": { description: "Drop activated" } } },
     },
     "/drops/{token}": {
-      get: {
-        summary: "Get drop metadata (opaque ciphertext metadata in zero-knowledge mode)",
-        parameters: [{ name: "token", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Drop metadata" }, "404": { description: "Not found" }, "410": { description: "Expired/burned/deleted" } },
-      },
-      delete: {
-        summary: "Delete drop using delete token",
-        parameters: [
-          { name: "token", in: "path", required: true, schema: { type: "string" } },
-          { name: "X-Delete-Token", in: "header", required: true, schema: { type: "string" } },
-        ],
-        responses: { "200": { description: "Drop deleted" } },
-      },
+      get: { summary: "Get drop metadata", responses: { "200": { description: "Drop metadata" }, "410": { description: "Expired/burned/deleted" } } },
+      delete: { summary: "Delete drop using X-Delete-Token", responses: { "200": { description: "Deleted" } } },
     },
     "/drops/{token}/jobs": {
-      get: {
-        summary: "Inspect background verification and expiration jobs for a drop",
-        parameters: [{ name: "token", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Job list" } },
-      },
+      get: { summary: "Inspect background jobs for a drop", responses: { "200": { description: "Job list" } } },
     },
     "/drops/{token}/download": {
-      post: {
-        summary: "Stream drop ciphertext (enforces passcode, optional authKey, and atomic burn-after-reading)",
-        parameters: [{ name: "token", in: "path", required: true, schema: { type: "string" } }],
-        requestBody: {
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                properties: {
-                  passcode: { type: "string" },
-                  authKey: { type: "string" },
-                },
-              },
-            },
-          },
-        },
-        responses: { "200": { description: "Binary ciphertext stream" }, "410": { description: "Expired or burned" } },
-      },
+      post: { summary: "Stream drop ciphertext (enforces passcode, authKey, burn-after-reading)", responses: { "200": { description: "Ciphertext stream" } } },
+    },
+    "/requests": {
+      post: { summary: "Create a Reverse Share encrypted dropbox link", responses: { "201": { description: "Request created" } } },
+    },
+    "/requests/{token}": {
+      get: { summary: "Public metadata for a file request dropbox", responses: { "200": { description: "Request metadata" } } },
+      delete: { summary: "Close a file request (X-Request-Admin-Token)", responses: { "200": { description: "Closed" } } },
+    },
+    "/requests/{token}/upload": {
+      post: { summary: "Anonymously submit an encrypted file to a dropbox", responses: { "201": { description: "Submitted" } } },
+    },
+    "/requests/{token}/submissions": {
+      get: { summary: "List submissions (X-Request-Admin-Token)", responses: { "200": { description: "Submissions list" } } },
     },
     "/crypto/keypair": {
-      post: {
-        summary: "Generate a hybrid Post-Quantum age keypair (ML-KEM-768 + X25519)",
-        responses: { "201": { description: "Identity & recipient keys" } },
-      },
+      post: { summary: "Generate a hybrid Post-Quantum age keypair (ML-KEM-768 + X25519)", responses: { "201": { description: "Keypair" } } },
     },
     "/crypto/encrypt": {
-      post: {
-        summary: "Server-side standard .age encryption (passphrase or recipient public key)",
-        responses: { "200": { description: "Encrypted .age binary or ASCII armor" } },
-      },
+      post: { summary: "Server-side standard .age encryption", responses: { "200": { description: "Encrypted .age" } } },
     },
     "/crypto/decrypt": {
-      post: {
-        summary: "Server-side standard .age decryption (passphrase or identity private key)",
-        responses: { "200": { description: "Decrypted file binary" } },
-      },
+      post: { summary: "Server-side standard .age decryption", responses: { "200": { description: "Decrypted file" } } },
+    },
+    "/api-keys": {
+      get: { summary: "List API keys", security: [{ bearerAuth: [] }], responses: { "200": { description: "API key list" } } },
+      post: { summary: "Create scoped API key", security: [{ bearerAuth: [] }], responses: { "201": { description: "Created key (plaintext shown once)" } } },
+    },
+    "/api-keys/{id}": {
+      delete: { summary: "Revoke API key", security: [{ bearerAuth: [] }], responses: { "200": { description: "Revoked" } } },
     },
     "/webhooks": {
-      get: { summary: "List webhooks", responses: { "200": { description: "Webhook list" } } },
-      post: {
-        summary: "Register webhook",
-        responses: { "201": { description: "Webhook created" } },
-      },
+      get: { summary: "List webhooks", security: [{ bearerAuth: [] }], responses: { "200": { description: "Webhook list" } } },
+      post: { summary: "Register SSRF-checked HMAC webhook", security: [{ bearerAuth: [] }], responses: { "201": { description: "Webhook created" } } },
     },
     "/webhooks/{id}": {
-      delete: {
-        summary: "Delete webhook",
-        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Webhook deleted" }, "404": { description: "Not found" } },
-      },
+      delete: { summary: "Delete webhook", security: [{ bearerAuth: [] }], responses: { "200": { description: "Deleted" } } },
+    },
+    "/webhooks/{id}/deliveries": {
+      get: { summary: "List recent webhook deliveries", security: [{ bearerAuth: [] }], responses: { "200": { description: "Delivery logs" } } },
+    },
+    "/webhooks/{id}/test": {
+      post: { summary: "Send a test webhook event", security: [{ bearerAuth: [] }], responses: { "200": { description: "Delivered" }, "502": { description: "Failed" } } },
+    },
+    "/admin/overview": {
+      get: { summary: "Developer console job & drop overview", security: [{ bearerAuth: [] }], responses: { "200": { description: "Counts and recent jobs" } } },
     },
   },
 };
