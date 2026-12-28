@@ -1,8 +1,15 @@
 node_modules
+backend/node_modules
+frontend/node_modules
 dist
+backend/dist
+frontend/dist
 storage
+backend/storage
 src/uploads
+backend/uploads
 .env
+backend/.env
+frontend/.env
 /generated/prisma
-
-/dist
+backend/generated/prisma
