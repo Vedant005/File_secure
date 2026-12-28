@@ -1,5 +1,6 @@
 import express from "express";
 import * as fs from "fs";
+import * as http from "http";
 import * as path from "path";
 import helmet from "helmet";
 import cors from "cors";
@@ -12,9 +13,11 @@ import webhooksRouter from "./routes/v1/webhooks";
 import apiKeysRouter from "./routes/v1/apiKeys";
 import requestsRouter from "./routes/v1/requests";
 import adminRouter from "./routes/v1/admin";
+import p2pRouter from "./routes/v1/p2p";
 import healthRouter from "./routes/v1/health";
 import { openApiSpec } from "./docs/openapi";
 import { errorHandler } from "./middleware/errorHandler";
+import { attachSignalingServer } from "./services/signaling";
 import { connection, dropQueue } from "./jobs/queue";
 import { prisma } from "./prisma";
 
@@ -80,6 +83,7 @@ app.use("/api/v1/webhooks", webhooksRouter);
 app.use("/api/v1/api-keys", apiKeysRouter);
 app.use("/api/v1/requests", requestsRouter);
 app.use("/api/v1/admin", adminRouter);
+app.use("/api/v1/p2p", p2pRouter);
 
 // Interactive Swagger UI
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
@@ -98,7 +102,9 @@ if (fs.existsSync(frontendDist)) {
   // Express 5-safe SPA fallback middleware
   app.use((req, res, next) => {
     if (req.method !== "GET") return next();
-    if (req.path.startsWith("/api/") || req.path.startsWith("/docs")) return next();
+    if (req.path.startsWith("/api/") || req.path.startsWith("/docs") || req.path === "/ws") {
+      return next();
+    }
     res.sendFile(path.join(frontendDist, "index.html"));
   });
 }
@@ -107,12 +113,17 @@ if (fs.existsSync(frontendDist)) {
 app.use(errorHandler);
 
 if (require.main === module) {
-  const server = app.listen(env.PORT, () => {
+  const server = http.createServer(app);
+  const signaling = attachSignalingServer(server);
+
+  server.listen(env.PORT, () => {
     console.log(`File_secure API running on http://localhost:${env.PORT}`);
+    console.log(`WebSocket P2P signaling at ws://localhost:${env.PORT}/ws`);
     console.log(`Swagger API docs at http://localhost:${env.PORT}/docs`);
   });
 
   const shutdown = async () => {
+    await signaling.close().catch(() => undefined);
     server.close();
     await dropQueue.close().catch(() => undefined);
     connection.disconnect();

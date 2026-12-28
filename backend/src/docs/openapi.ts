@@ -87,5 +87,11 @@ export const openApiSpec = {
     "/admin/overview": {
       get: { summary: "Developer console job & drop overview", security: [{ bearerAuth: [] }], responses: { "200": { description: "Counts and recent jobs" } } },
     },
+    "/p2p/config": {
+      get: {
+        summary: "Get WebRTC STUN/TURN ICE server configuration (WebSocket signaling at /ws)",
+        responses: { "200": { description: "ICE server config and signalingPath" } },
+      },
+    },
   },
 };
