@@ -2,7 +2,8 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 
-// Route-level code splitting keeps heavy crypto/zip/QR deps out of initial bundle
+// Route-level code splitting keeps heavy crypto/zip/pdf/QR deps out of initial bundle
+const BentoHomePage = lazy(() => import("./pages/BentoHomePage"));
 const EncryptPage = lazy(() => import("./pages/EncryptPage"));
 const SharePage = lazy(() => import("./pages/SharePage"));
 const ReceiveDropPage = lazy(() => import("./pages/ReceiveDropPage"));
@@ -18,8 +19,9 @@ const ToolsPage = lazy(() => import("./pages/ToolsPage"));
 
 function PageLoader() {
   return (
-    <div className="card text-center text-sm text-muted">
-      Loading tool...
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="h-56 animate-pulse rounded-2xl border border-border bg-surface lg:col-span-8" />
+      <div className="h-56 animate-pulse rounded-2xl border border-border bg-surface lg:col-span-4" />
     </div>
   );
 }
@@ -30,7 +32,8 @@ export function App() {
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/" element={<EncryptPage />} />
+            <Route path="/" element={<BentoHomePage />} />
+            <Route path="/encrypt" element={<EncryptPage />} />
             <Route path="/share" element={<SharePage />} />
             <Route path="/s/:token" element={<ReceiveDropPage />} />
             <Route path="/request" element={<RequestDropPage />} />
