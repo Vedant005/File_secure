@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from "react";
 import { FolderOpen, UploadCloud, X } from "lucide-react";
 import type { FileWithPath } from "../lib/crypto/bundle";
 import { formatBytes } from "../lib/format";
+import { cn } from "../lib/utils";
+import { Button } from "./ui/button";
 
 interface DropzoneProps {
   multiple?: boolean;
@@ -57,7 +59,8 @@ export function Dropzone({
       if (!list || list.length === 0) return;
       const mapped: FileWithPath[] = Array.from(list).map((file) => ({
         file,
-        relativePath: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name,
+        relativePath:
+          (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name,
       }));
       onChange(multiple ? [...items, ...mapped] : [mapped[0]]);
     },
@@ -99,32 +102,35 @@ export function Dropzone({
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition ${
+        className={cn(
+          "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-6 py-10 text-center transition-all",
           dragging
-            ? "border-accent bg-accent/10"
-            : "border-border bg-surface-2/60 hover:border-accent/60"
-        }`}
+            ? "border-emerald-500 bg-emerald-500/10"
+            : "border-border bg-bg/60 hover:border-fg/30 hover:bg-surface-2/40"
+        )}
       >
-        <div className="mb-3 rounded-2xl border border-border bg-surface p-3 text-accent">
-          <UploadCloud className="h-6 w-6" />
+        <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface text-fg shadow-sm">
+          <UploadCloud className="h-5 w-5" />
         </div>
-        <p className="text-sm font-semibold text-fg">{title}</p>
+        <p className="text-sm font-medium text-fg">{title}</p>
         <p className="mt-1 max-w-md text-xs text-muted">{subtitle}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
-          <button
+          <Button
             type="button"
-            className="btn-secondary py-1.5 text-xs"
+            variant="secondary"
+            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               fileInputRef.current?.click();
             }}
           >
             Select {multiple ? "Files" : "File"}
-          </button>
+          </Button>
           {allowFolders && multiple ? (
-            <button
+            <Button
               type="button"
-              className="btn-secondary py-1.5 text-xs"
+              variant="outline"
+              size="sm"
               onClick={(e) => {
                 e.stopPropagation();
                 folderInputRef.current?.click();
@@ -132,7 +138,7 @@ export function Dropzone({
             >
               <FolderOpen className="h-3.5 w-3.5" />
               Select Folder
-            </button>
+            </Button>
           ) : null}
         </div>
         <input
@@ -163,7 +169,7 @@ export function Dropzone({
         <div className="rounded-xl border border-border bg-bg p-3">
           <div className="mb-2 flex items-center justify-between text-xs text-muted">
             <span>
-              {items.length} {items.length === 1 ? "file" : "files"} selected ·{" "}
+              {items.length} {items.length === 1 ? "file" : "files"} ·{" "}
               <span className="font-mono text-fg">{formatBytes(totalSize)}</span>
             </span>
             <button
