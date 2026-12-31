@@ -1,8 +1,18 @@
 import { useState } from "react";
-import { Download, Key, Lock, Shield, Unlock } from "lucide-react";
+import { CheckCircle2, Download, Key, Lock, Shield, Unlock } from "lucide-react";
 import { Dropzone } from "../components/Dropzone";
 import { PasswordInput } from "../components/PasswordInput";
 import { ProgressBar } from "../components/ProgressBar";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../components/ui/card";
+import { Input, Label, Separator, Textarea } from "../components/ui/input";
 import {
   decryptWithAge,
   encryptWithAge,
@@ -11,6 +21,7 @@ import {
 import { type FileWithPath, packFilesToZip } from "../lib/crypto/bundle";
 import { stripImageExif } from "../lib/crypto/exif";
 import { formatBytes, triggerDownload } from "../lib/format";
+import { cn } from "../lib/utils";
 
 type Mode = "encrypt" | "decrypt";
 type AuthMethod = "passphrase" | "pq-keypair";
@@ -118,7 +129,7 @@ export default function EncryptPage() {
         setStatus({
           type: "ok",
           lines: [
-            "Done locally — 0 bytes uploaded to any server (compatible with official age CLI):",
+            "Done locally — 0 bytes uploaded (compatible with official age CLI):",
             ...results.map((r) => `• ${r}`),
           ],
         });
@@ -160,139 +171,205 @@ export default function EncryptPage() {
   };
 
   return (
-    <section className="card space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-fg">
-            Local Encrypt &amp; Decrypt (<span className="font-mono">.age</span>)
-          </h2>
-          <p className="text-xs text-muted">
-            100% client-side. Files never leave your browser and can also be unlocked with the official{" "}
-            <span className="font-mono text-fg">age</span> CLI.
-          </p>
-        </div>
-
-        <div className="inline-flex rounded-xl border border-border bg-bg p-1">
-          <button
-            type="button"
-            onClick={() => setMode("encrypt")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              mode === "encrypt" ? "bg-accent text-white" : "text-muted hover:text-fg"
-            }`}
-          >
-            <Lock className="h-3.5 w-3.5" />
-            Encrypt
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("decrypt")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              mode === "decrypt" ? "bg-accent text-white" : "text-muted hover:text-fg"
-            }`}
-          >
-            <Unlock className="h-3.5 w-3.5" />
-            Decrypt
-          </button>
-        </div>
-      </div>
-
-      <div className="inline-flex rounded-xl border border-border bg-surface-2 p-1 text-xs">
-        <button
-          type="button"
-          onClick={() => setAuthMethod("passphrase")}
-          className={`rounded-lg px-3 py-1.5 font-medium transition ${
-            authMethod === "passphrase" ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
-          }`}
-        >
-          Password / Keyfile (2FA)
-        </button>
-        <button
-          type="button"
-          onClick={() => setAuthMethod("pq-keypair")}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition ${
-            authMethod === "pq-keypair" ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
-          }`}
-        >
-          <Shield className="h-3.5 w-3.5 text-emerald-500" />
-          Post-Quantum Public Key
-        </button>
-      </div>
-
-      {authMethod === "passphrase" ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <PasswordInput
-            id="local-password"
-            label="Password (optional if using Keyfile)"
-            value={password}
-            onChange={setPassword}
-            showGenerator={mode === "encrypt"}
-            showStrength={mode === "encrypt"}
-          />
-          <div className="space-y-1.5">
-            <label htmlFor="local-keyfile" className="block text-xs font-medium text-muted">
-              Optional Keyfile (2FA Encryption)
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="local-keyfile"
-                type="file"
-                onChange={(e) => setKeyfile(e.target.files?.[0] ?? null)}
-                className="input py-2 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-surface-2 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-fg"
-              />
-              {mode === "encrypt" ? (
-                <button
-                  type="button"
-                  className="btn-secondary shrink-0 px-3 text-xs"
-                  onClick={handleGenerateKeyfile}
-                >
-                  <Key className="h-3.5 w-3.5" />
-                  New .key
-                </button>
-              ) : null}
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* Main Bento Dropzone Tile */}
+      <Card className="lg:col-span-8">
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <CardTitle>
+                Local {mode === "encrypt" ? "Encrypt" : "Decrypt"} (.age)
+              </CardTitle>
+              <Badge variant="success">Offline Ready</Badge>
             </div>
-            <p className="text-[11px] text-muted">
-              Combine a password + .key file for two-factor file protection.
-            </p>
+            <CardDescription>
+              Files never leave your device. Standard <span className="font-mono text-fg">.age</span> output unlocks in any browser or the official CLI.
+            </CardDescription>
           </div>
-        </div>
-      ) : (
-        <div className="space-y-3 rounded-xl border border-border bg-bg p-4">
-          {mode === "encrypt" ? (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="pq-recipient" className="text-xs font-medium text-muted">
-                  Recipient Public Key (<span className="font-mono text-fg">age1pq1...</span>)
-                </label>
-                <button
+
+          <div className="inline-flex rounded-lg border border-border bg-bg p-0.5">
+            <button
+              type="button"
+              onClick={() => setMode("encrypt")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition",
+                mode === "encrypt"
+                  ? "bg-primary text-primary-fg shadow-sm"
+                  : "text-muted hover:text-fg"
+              )}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Encrypt
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("decrypt")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition",
+                mode === "decrypt"
+                  ? "bg-primary text-primary-fg shadow-sm"
+                  : "text-muted hover:text-fg"
+              )}
+            >
+              <Unlock className="h-3.5 w-3.5" />
+              Decrypt
+            </button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-5">
+          <Dropzone
+            title={
+              mode === "encrypt"
+                ? "Drop files or an entire folder to encrypt"
+                : "Drop one or more .age files to decrypt"
+            }
+            subtitle="Processed strictly in browser memory with zero server upload."
+            items={items}
+            onChange={setItems}
+            allowFolders={mode === "encrypt"}
+          />
+
+          {progress ? <ProgressBar label={progress.label} percent={progress.percent} /> : null}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              size="lg"
+              disabled={busy || items.length === 0}
+              onClick={handleRun}
+            >
+              {mode === "encrypt" ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+              {busy
+                ? "Working locally..."
+                : mode === "encrypt"
+                  ? "Encrypt Locally"
+                  : "Decrypt Locally"}
+            </Button>
+            <span className="font-mono text-[11px] text-muted">
+              0 bytes sent over network
+            </span>
+          </div>
+
+          {status ? (
+            <div
+              className={cn(
+                "space-y-1 rounded-xl border p-4 text-xs",
+                status.type === "ok"
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-fg"
+                  : "border-red-500/30 bg-red-500/10 text-red-500"
+              )}
+            >
+              {status.lines.map((line, i) => (
+                <p key={i} className="break-all font-mono">
+                  {line}
+                </p>
+              ))}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {/* Right Column Bento Tiles: Credentials & Options */}
+      <div className="space-y-4 lg:col-span-4">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Key Method</CardTitle>
+            <CardDescription>Choose passphrase 2FA or Post-Quantum public key.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 rounded-lg border border-border bg-bg p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setAuthMethod("passphrase")}
+                className={cn(
+                  "rounded-md py-1.5 font-medium transition",
+                  authMethod === "passphrase"
+                    ? "bg-surface-2 text-fg shadow-sm"
+                    : "text-muted hover:text-fg"
+                )}
+              >
+                Password / 2FA
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMethod("pq-keypair")}
+                className={cn(
+                  "inline-flex items-center justify-center gap-1 rounded-md py-1.5 font-medium transition",
+                  authMethod === "pq-keypair"
+                    ? "bg-surface-2 text-fg shadow-sm"
+                    : "text-muted hover:text-fg"
+                )}
+              >
+                <Shield className="h-3 w-3 text-emerald-500" />
+                PQ Key
+              </button>
+            </div>
+
+            {authMethod === "passphrase" ? (
+              <div className="space-y-4">
+                <PasswordInput
+                  id="local-password"
+                  label="Password (optional with keyfile)"
+                  value={password}
+                  onChange={setPassword}
+                  showGenerator={mode === "encrypt"}
+                  showStrength={mode === "encrypt"}
+                />
+                <Separator />
+                <div className="space-y-2">
+                  <Label htmlFor="local-keyfile">Optional Keyfile (2FA)</Label>
+                  <Input
+                    id="local-keyfile"
+                    type="file"
+                    onChange={(e) => setKeyfile(e.target.files?.[0] ?? null)}
+                    className="h-auto py-1.5 text-xs file:mr-2 file:rounded-md file:border-0 file:bg-surface-2 file:px-2 file:py-1 file:text-xs file:font-medium file:text-fg"
+                  />
+                  {mode === "encrypt" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={handleGenerateKeyfile}
+                    >
+                      <Key className="h-3.5 w-3.5" />
+                      Generate 256-bit .key File
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : mode === "encrypt" ? (
+              <div className="space-y-3">
+                <Label htmlFor="pq-recipient">Recipient Public Key (age1pq1...)</Label>
+                <Input
+                  id="pq-recipient"
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value)}
+                  placeholder="age1pq1..."
+                  className="font-mono text-xs"
+                />
+                <Button
                   type="button"
-                  className="btn-secondary py-1.5 text-xs"
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
                   onClick={handleGeneratePqKeypair}
                   disabled={busy}
                 >
                   <Shield className="h-3.5 w-3.5 text-emerald-500" />
                   Generate PQ Keypair
-                </button>
-              </div>
-              <input
-                id="pq-recipient"
-                type="text"
-                value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
-                placeholder="age1pq1..."
-                className="input font-mono text-xs"
-              />
-              {generatedKeys ? (
-                <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
-                  <p className="font-medium text-emerald-500">
-                    New hybrid Post-Quantum keypair generated (ML-KEM-768 + X25519)
-                  </p>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono text-[11px] text-muted">
-                      Private: {generatedKeys.identity.slice(0, 32)}...
-                    </span>
-                    <button
+                </Button>
+                {generatedKeys ? (
+                  <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
+                    <p className="inline-flex items-center gap-1.5 font-medium text-emerald-500">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      ML-KEM-768 + X25519 ready
+                    </p>
+                    <Button
                       type="button"
-                      className="btn-secondary py-1 text-[11px]"
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
                       onClick={() =>
                         triggerDownload(
                           `${generatedKeys.identity}\n`,
@@ -301,98 +378,61 @@ export default function EncryptPage() {
                         )
                       }
                     >
-                      <Download className="h-3 w-3" />
-                      Download Private Key
-                    </button>
+                      <Download className="h-3.5 w-3.5" />
+                      Backup Private Key
+                    </Button>
                   </div>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <div className="space-y-1.5">
-              <label htmlFor="pq-identity" className="text-xs font-medium text-muted">
-                Your Private Identity Key (<span className="font-mono text-fg">AGE-SECRET-KEY-PQ-1...</span>)
+                ) : null}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="pq-identity">Private Identity Key</Label>
+                <Textarea
+                  id="pq-identity"
+                  value={identity}
+                  onChange={(e) => setIdentity(e.target.value)}
+                  placeholder="AGE-SECRET-KEY-PQ-1..."
+                  className="font-mono text-xs"
+                />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {mode === "encrypt" ? (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">Pre-Processing</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={stripExif}
+                  onChange={(e) => setStripExif(e.target.checked)}
+                  className="mt-0.5 rounded border-border accent-emerald-500"
+                />
+                <span>
+                  <span className="font-medium text-fg">Strip image EXIF / GPS</span>
+                  <span className="block text-muted">Removes camera &amp; location tags before encrypting.</span>
+                </span>
               </label>
-              <textarea
-                id="pq-identity"
-                value={identity}
-                onChange={(e) => setIdentity(e.target.value)}
-                placeholder="AGE-SECRET-KEY-PQ-1..."
-                className="input min-h-[84px] font-mono text-xs"
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      <Dropzone
-        title={
-          mode === "encrypt"
-            ? "Drop files or an entire folder to encrypt"
-            : "Drop one or more .age files to decrypt"
-        }
-        subtitle="Processed locally in your browser. Zero network upload."
-        items={items}
-        onChange={setItems}
-        allowFolders={mode === "encrypt"}
-      />
-
-      {mode === "encrypt" ? (
-        <div className="flex flex-wrap gap-5 text-xs text-fg">
-          <label className="inline-flex cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={stripExif}
-              onChange={(e) => setStripExif(e.target.checked)}
-              className="rounded border-border accent-accent"
-            />
-            Strip image EXIF / GPS metadata before encrypting
-          </label>
-          {items.length > 1 ? (
-            <label className="inline-flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={bundleAsZip}
-                onChange={(e) => setBundleAsZip(e.target.checked)}
-                className="rounded border-border accent-accent"
-              />
-              Bundle all files into one encrypted ZIP (.zip.age)
-            </label>
-          ) : null}
-        </div>
-      ) : null}
-
-      {progress ? <ProgressBar label={progress.label} percent={progress.percent} /> : null}
-
-      <button
-        type="button"
-        className="btn-primary"
-        disabled={busy || items.length === 0}
-        onClick={handleRun}
-      >
-        {mode === "encrypt" ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
-        {busy
-          ? "Working locally..."
-          : mode === "encrypt"
-            ? "Encrypt Locally"
-            : "Decrypt Locally"}
-      </button>
-
-      {status ? (
-        <div
-          className={`space-y-1 rounded-xl border p-4 text-xs ${
-            status.type === "ok"
-              ? "border-emerald-500/40 bg-emerald-500/10 text-fg"
-              : "border-red-500/40 bg-red-500/10 text-red-400"
-          }`}
-        >
-          {status.lines.map((line, i) => (
-            <p key={i} className="break-all font-mono">
-              {line}
-            </p>
-          ))}
-        </div>
-      ) : null}
-    </section>
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={bundleAsZip}
+                  onChange={(e) => setBundleAsZip(e.target.checked)}
+                  className="mt-0.5 rounded border-border accent-emerald-500"
+                />
+                <span>
+                  <span className="font-medium text-fg">Bundle as single ZIP</span>
+                  <span className="block text-muted">Packs multiple files into one <span className="font-mono">.zip.age</span>.</span>
+                </span>
+              </label>
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
+    </div>
   );
 }
