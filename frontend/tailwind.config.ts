@@ -14,6 +14,9 @@ export default {
         muted: "rgb(var(--muted) / <alpha-value>)",
         accent: "rgb(var(--accent) / <alpha-value>)",
         "accent-hover": "rgb(var(--accent-hover) / <alpha-value>)",
+        primary: "rgb(var(--primary) / <alpha-value>)",
+        "primary-fg": "rgb(var(--primary-fg) / <alpha-value>)",
+        ring: "rgb(var(--ring) / <alpha-value>)",
       },
       fontFamily: {
         sans: [
@@ -31,6 +34,14 @@ export default {
           "Menlo",
           "monospace",
         ],
+      },
+      borderRadius: {
+        lg: "0.75rem",
+        xl: "1rem",
+        "2xl": "1.25rem",
+      },
+      boxShadow: {
+        bento: "0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px rgb(var(--border) / 0.65)",
       },
     },
   },
